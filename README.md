@@ -1,15 +1,34 @@
-# BlueKeys · 蓝牙键盘
+<p align="center">
+  <img src="docs/images/icon.svg" width="100" alt="BlueKeys 应用图标">
+</p>
+<h1 align="center">BlueKeys</h1>
+<p align="center">把 Android 手机横过来，当作 Mac、Windows 和 Android 设备的蓝牙键盘与触控板。</p>
+<p align="center">
+  <a href="https://github.com/17750669630/BlueKeys/releases/download/v3.2/BlueKeys.apk"><img src="docs/images/download-android.svg" height="44" alt="下载 BlueKeys 3.2 · Android APK"></a>
+</p>
+<p align="center">
+  Android 9+ · 需要支持蓝牙 HID Device<br>
+  <a href="https://github.com/17750669630/BlueKeys/releases/tag/v3.2">v3.2 发布说明</a> &nbsp; · &nbsp; <a href="https://github.com/17750669630/BlueKeys/releases">全部版本</a> &nbsp; · &nbsp; <a href="LICENSE">MIT 许可证</a>
+</p>
 
-把 Android 手机横过来，就能当作蓝牙键盘和触控板，控制 Mac、Windows 电脑或另一台 Android 设备。通过标准蓝牙 HID 发送按键和鼠标事件，接收端无需安装客户端。
+<p align="center">
+  <a href="docs/images/keyboard.png"><img src="docs/images/keyboard.png" width="695" alt="横屏键盘 · Mac 模式下的修饰键、方向键和复制粘贴快捷键"></a>
+  <br><em>横屏键盘 · Mac 模式下的修饰键、方向键和复制粘贴快捷键</em>
+</p>
 
-[下载 BlueKeys 3.2 APK](https://github.com/17750669630/BlueKeys/releases/download/v3.2/BlueKeys.apk) · [版本记录](https://github.com/17750669630/BlueKeys/releases)
+## 安装与配对
 
-## 第一次连接
+[下载 BlueKeys 3.2 APK](https://github.com/17750669630/BlueKeys/releases/download/v3.2/BlueKeys.apk)。手机通过标准蓝牙 HID 发送按键和鼠标事件，接收端无需安装软件。
 
 1. 在支持 Bluetooth HID Device 的 Android 9 或更高版本手机上安装应用。打开蓝牙，按提示允许「附近设备」权限。部分厂商可能关闭了 HID Device 功能。
 2. 从屏幕左边缘中间向右滑，点「配对」。允许手机被附近设备发现，然后在目标设备的蓝牙设置中添加这台手机，核对并确认配对提示。
 3. 点顶部连接状态，选择已配对的目标设备。再次打开左侧设置，点系统名称，在 Mac、Windows 和 Android 中选择。应用会分别记住每台设备的模式。
 4. 在目标设备上点进文本框，先试打几个字母。中文输入可直接使用目标设备上的拼音输入法。
+
+<p align="center">
+  <a href="docs/images/trackpad.png"><img src="docs/images/trackpad.png" width="695" alt="从右边缘向左滑，切换到触控板。右侧手势区可单指切换应用"></a>
+  <br><em>从右边缘向左滑，切换到触控板。右侧手势区可单指切换应用</em>
+</p>
 
 ## 操作速查
 
