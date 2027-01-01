@@ -4,11 +4,11 @@
 <h1 align="center">BlueKeys</h1>
 <p align="center">把 Android 手机横过来，当作 Mac、Windows 和 Android 设备的蓝牙键盘与触控板。</p>
 <p align="center">
-  <a href="https://github.com/17750669630/BlueKeys/releases/download/v3.2/BlueKeys.apk"><img src="docs/images/download-android.svg" height="44" alt="下载 BlueKeys 3.2 · Android APK"></a>
+  <a href="https://github.com/17750669630/BlueKeys/releases/download/v3.4.2/BlueKeys-stream-3.4.2.apk"><img src="docs/images/download-android.svg" height="44" alt="下载 BlueKeys 3.4.2 · Android APK"></a>
 </p>
 <p align="center">
   Android 9+ · 需要支持蓝牙 HID Device<br>
-  <a href="https://github.com/17750669630/BlueKeys/releases/tag/v3.2">v3.2 发布说明</a> &nbsp; · &nbsp; <a href="https://github.com/17750669630/BlueKeys/releases">全部版本</a> &nbsp; · &nbsp; <a href="LICENSE">MIT 许可证</a>
+  <a href="https://github.com/17750669630/BlueKeys/releases/tag/v3.4.2">v3.4.2 发布说明</a> &nbsp; · &nbsp; <a href="https://github.com/17750669630/BlueKeys/releases">全部版本</a> &nbsp; · &nbsp; <a href="LICENSE">MIT 许可证</a>
 </p>
 
 ## 用手机口述，直接写进 Mac 光标处
@@ -17,7 +17,9 @@
 
 **说完几乎不用等**，因为 Mac 在你说话时就开始识别。10 秒中英混合样音在录音期间每轮更新 14 次，预热后首次出字中位数为 1.65 秒，模拟松手到收到整句只需 **89.1 毫秒**（5 轮中位数）。测试在 Mac 本机回环运行，不包含真实 Wi-Fi 和目标应用上屏耗时。[逐轮数据与复现脚本](https://github.com/17750669630/ADBLink/tree/main/Tests/voice)
 
-> 体验流式输入，请从源码构建 **BlueKeys 3.4.2** 和 [ADBLink macOS 1.5.3](https://github.com/17750669630/ADBLink#从源码构建)。上方 3.2 APK 仅提供早期键盘和触控板功能。[构建步骤](#从源码构建) · [扫码绑定、语音口令与离线模式](VOICE.md)
+> **流式语音配套下载**　[BlueKeys 3.4.2 · Android APK](https://github.com/17750669630/BlueKeys/releases/download/v3.4.2/BlueKeys-stream-3.4.2.apk) · [ADBLink 1.5.3 · macOS ZIP](https://github.com/17750669630/ADBLink/releases/download/v1.5.3/ADBLink-1.5.3.zip)
+>
+> 在 Mac 上开启「语音输入」，用手机轻点触控板语音键扫码绑定。两端连接同一局域网，无需开启无线调试。[扫码绑定、语音口令与离线模式](VOICE.md)
 
 <p align="center">
   <a href="docs/images/keyboard.png"><img src="docs/images/keyboard.png" width="695" alt="横屏键盘 · Mac 模式下的修饰键、方向键和复制粘贴快捷键"></a>
@@ -26,7 +28,7 @@
 
 ## 安装与配对
 
-[下载 BlueKeys 3.2 APK](https://github.com/17750669630/BlueKeys/releases/download/v3.2/BlueKeys.apk)。手机通过标准蓝牙 HID 发送按键和鼠标事件，接收端无需安装软件。
+[下载 BlueKeys 3.4.2 APK](https://github.com/17750669630/BlueKeys/releases/download/v3.4.2/BlueKeys-stream-3.4.2.apk)。手机通过标准蓝牙 HID 发送按键和鼠标事件，单独使用键盘和触控板时，接收端无需安装软件。
 
 1. 在支持 Bluetooth HID Device 的 Android 9 或更高版本手机上安装应用。打开蓝牙，按提示允许「附近设备」权限。部分厂商可能关闭了 HID Device 功能。
 2. 从屏幕左边缘中间向右滑，点「配对」。允许手机被附近设备发现，然后在目标设备的蓝牙设置中添加这台手机，核对并确认配对提示。
