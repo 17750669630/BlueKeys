@@ -11,6 +11,14 @@
   <a href="https://github.com/17750669630/BlueKeys/releases/tag/v3.2">v3.2 发布说明</a> &nbsp; · &nbsp; <a href="https://github.com/17750669630/BlueKeys/releases">全部版本</a> &nbsp; · &nbsp; <a href="LICENSE">MIT 许可证</a>
 </p>
 
+## 用手机口述，直接写进 Mac 光标处
+
+**按住说话，手机边听边出字，松手整句上屏。** 比如在编辑器里点好光标，说「帮我给这个 API 加一个超时重试」。还没说完就能在手机上看见预览。想重说就上滑取消。只想输入文字，轻点语音键关闭「文字发完自动回车」。
+
+**说完几乎不用等**，因为 Mac 在你说话时就开始识别。10 秒中英混合样音在录音期间每轮更新 14 次，预热后首次出字中位数为 1.65 秒，模拟松手到收到整句只需 **89.1 毫秒**（5 轮中位数）。测试在 Mac 本机回环运行，不包含真实 Wi-Fi 和目标应用上屏耗时。[逐轮数据与复现脚本](https://github.com/17750669630/ADBLink/tree/main/Tests/voice)
+
+> 体验流式输入，请从源码构建 **BlueKeys 3.4.2** 和 [ADBLink macOS 1.5.3](https://github.com/17750669630/ADBLink#从源码构建)。上方 3.2 APK 仅提供早期键盘和触控板功能。[构建步骤](#从源码构建) · [扫码绑定、语音口令与离线模式](VOICE.md)
+
 <p align="center">
   <a href="docs/images/keyboard.png"><img src="docs/images/keyboard.png" width="695" alt="横屏键盘 · Mac 模式下的修饰键、方向键和复制粘贴快捷键"></a>
   <br><em>横屏键盘 · Mac 模式下的修饰键、方向键和复制粘贴快捷键</em>
@@ -46,12 +54,13 @@
 
 ### 在 Mac 上发送手机输入的文字
 
-先在 Mac 上添加并切换到 **Unicode Hex Input** 输入源，点选目标输入框。然后在手机上点顶部时间，输入文字并勾选确认后发送。每次最多 120 个字符，暂不支持换行、表情和扩展区汉字。发送时请保持输入框焦点。若出现一串数字，请停止发送并检查 Mac 输入源。
+点顶部时间，用手机输入法编辑文字。已绑定的 Mac 可通过 ADBLink 在局域网内直接接收，无需切换输入法。用纯蓝牙发送中文时，请先在 Mac 上添加并切换到 **Unicode Hex Input**，发送期间保持焦点。若出现一串数字，请停止发送并检查输入源。详见[两种输入方式](VOICE.md)。
 
 ### 连接与隐私
 
 - 连接期间使用前台服务。回到手机桌面后可以保持连接，系统省电策略或从最近任务中划掉应用可能中止服务。可从设置或通知中断开。
-- 应用在手机本地保存上次连接的设备地址、各设备的模式和操作偏好。应用未申请互联网权限。输入会发送给当前连接的蓝牙设备，请先确认目标设备。
+- 应用在手机本地保存上次连接的设备地址、各设备的模式和操作偏好。蓝牙按键会发送给当前连接的设备。使用语音和文字直传前，请另行确认绑定的 Mac。
+- 语音使用麦克风，扫码使用相机。连接 Mac 需要网络权限，按住期间音频已加密传至绑定的 Mac，上滑取消无法撤回已传输的音频。选择「仅用手机」可用本地模型离线识别。
 - 如果能打字但鼠标没有反应，检查目标设备是否只识别了键盘。可以在两端移除旧配对后重新配对。
 - Mac 模式已有实机使用反馈。Windows 和 Android 接收端的兼容性仍需更多设备测试。
 
@@ -60,11 +69,13 @@
 使用 Android Studio 打开仓库根目录，安装 Android SDK Platform 37 和相应的 Build-Tools。项目采用 Java、Android Gradle Plugin 9.5.3 和 Gradle 9.6.0。可使用 Android Studio 自带的 JDK，命令行构建前请配置好 `JAVA_HOME` 和 `ANDROID_HOME`。
 
 ```sh
-./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
 Windows 下使用 `gradlew.bat :app:assembleDebug`。调试包输出到 `app/build/outputs/apk/debug/app-debug.apk`。构建正式版时，请在 Android Studio 中选择 Generate Signed App Bundle or APK 并使用自己的密钥。自签名版本通常无法直接覆盖已发布的 APK。
 
+首次构建会下载并校验 [Vosk 中文模型](https://alphacephei.com/vosk/models)，也可将原始压缩包放到 `out/voice/vosk-model-small-cn-0.22.zip`。[13 个测试](app/src/test/java/io/bluekeys)覆盖长按松开、上滑取消、配对、断线回退、键盘事件和自动回车等行为。流式协议与延迟测试需要两个项目，见 [ADBLink 测试说明](https://github.com/17750669630/ADBLink/tree/main/Tests/voice)。
+
 ## 许可证
 
-BlueKeys 原创代码和图标采用 [MIT 许可证](LICENSE)。Gradle Wrapper 使用 [Apache 2.0 等上游许可](gradle/wrapper/LICENSE)，见 [NOTICE](gradle/wrapper/NOTICE)。应用运行时使用 Android 系统 API。
+BlueKeys 原创代码和图标采用 [MIT 许可证](LICENSE)。Gradle Wrapper 使用 [Apache 2.0 等上游许可](gradle/wrapper/LICENSE)，见 [NOTICE](gradle/wrapper/NOTICE)。语音依赖及授权见 [Vosk、中文模型与 JNA 声明](app/src/main/assets/voice-notices.txt)。扫码使用 [ZXing Android Embedded](https://github.com/journeyapps/zxing-android-embedded) 和 [ZXing](https://github.com/zxing/zxing)，另依赖 [AndroidX Core](https://developer.android.com/jetpack/androidx/releases/core)。各组件保留上游许可。

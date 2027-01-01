@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
  final String[] systems={"Mac","Windows","Android"};
  int systemId;
  TextView gestureZone;
+ VoicePad voice;
  Button escape;
  boolean isAndroid(){return systemId==2;}
  int savedSystem(String address){
@@ -86,6 +87,7 @@ public class MainActivity extends Activity {
  void platform(){
  mac=systemId==0;
  win.setText(mac?"⌘ command":isAndroid()?"主页":"Win");alt.setText(mac?"option":"Alt");toggle(mods);
+ if(voice!=null)voice.linkChanged();
  if(mode!=null)mode.setText(systems[systemId]+" ⇄");
  if(escape!=null)escape.setText(isAndroid()?"返回":"esc");
  if(gestureZone!=null)gestureZone.setText(isAndroid()?"↑  最近任务\n←   切换应用   →\n↓  通知中心":"↑  窗口总览\n←   切换应用   →\n↓  显示桌面");
@@ -108,6 +110,7 @@ public class MainActivity extends Activity {
  audio.setOnClickListener(v->{sound=!sound;audio.setText(sound?"按键音 开":"按键音 关");getPreferences(0).edit().putBoolean("sound",sound).apply();clickSound();});
  paint(key(r,"完成",1,dialog::dismiss),true);
  r=new LinearLayout(this);box.addView(r,-1,dp(48));key(r,"外观与操作",1,()->{dialog.dismiss();customize();});
+ key(r,"语音输入",1,()->{dialog.dismiss();voice.bridge.options();});
  r=new LinearLayout(this);box.addView(r,-1,dp(48));for(int i=0;i<4;i++){int bit=1<<i;key(r,new String[]{"静音","音量 −","音量 +","播放 暂停"}[i],1,()->media(bit));}
  panel=old;dialog.show();dialog.getWindow().setLayout(Math.min(dp(446),getResources().getDisplayMetrics().widthPixels-dp(40)),-2);
  }
@@ -125,47 +128,85 @@ public class MainActivity extends Activity {
  handler.postDelayed(tabUp,48);handler.postDelayed(endCycle,720);
  }
  String buffer="";
- int pos;
+ VoiceOutput manual;
+ boolean autoEnter(){return prefs.getBoolean("voice.submit",true);}
  Button transmit;
  EditText field;
  TextView note;
- Runnable stroke=this::typeStep;
- void typeStep(){
- if(!typing)return;
- if(pos==buffer.length()*10){
- typing=false;field.setEnabled(true);field.setText("");transmit.setText("发送");note.setText("已发出 · 请核对 Mac 输入结果");field.requestFocus();return;
- }
- int step=pos%10,hex=(buffer.charAt(pos/10)>>(12-4*Math.max(0,(step-1)/2)))&15;
- int key=step%2==1&&step<9?(hex==0?39:hex<10?29+hex:hex-6):0;
- if(!report(step==9?0:4,key)){resetKeys();toast("传输中断");return;}
- pos++;handler.postDelayed(stroke,18);
- }
  void smart(){
- if(!mac){toast("智能输入需要 Mac 模式和 Unicode Hex Input");return;}
- if(host==null||!ready){toast("请先连接 Mac");return;}
+ MacVoice bridge=voice.bridge;
+ if(!bridge.direct()&&(!mac||host==null||!ready)){toast("请连接 Mac 蓝牙或绑定 ADBLink");return;}
+ final BluetoothDevice initialHost=host;
+ final BluetoothHidDevice initialHid=hid;
  resetKeys();
  LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(14),dp(4),dp(14),dp(4));
  LinearLayout top=new LinearLayout(this);top.setGravity(16);box.addView(top,-1,dp(43));
  CheckBox confirm=new CheckBox(this);confirm.setText("Mac 已切换到 Unicode Hex Input");confirm.setTextSize(13);top.addView(confirm,new LinearLayout.LayoutParams(0,-1,1));
+ TextView route=new TextView(this);route.setText("ADBLink 直输 · 无需切换输入法");route.setTextSize(15);
+ top.addView(route,new LinearLayout.LayoutParams(0,-1,1));
+ Runnable showRoute=()->{
+    boolean direct=bridge.direct();
+    route.setVisibility(direct?View.VISIBLE:View.GONE);
+    confirm.setVisibility(direct?View.GONE:View.VISIBLE);
+    if(direct)confirm.setChecked(false);
+ };
+ showRoute.run();
  Button test=new Button(this);test.setText("示例");top.addView(test);
  Button exit=new Button(this);exit.setText("返回键盘");top.addView(exit);
  LinearLayout line=new LinearLayout(this);box.addView(line,-1,dp(52));
  field=new EditText(this);field.setSingleLine(true);field.setHint("用手机输入法选词，确认后发送");field.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI|android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
  field.setTextSize(17);line.addView(field,new LinearLayout.LayoutParams(0,-1,1));
  transmit=new Button(this);transmit.setText("发送");line.addView(transmit);
- note=new TextView(this);note.setText("请先点选 Mac 上的目标输入框。每次最多 120 个字符。");note.setTextSize(12);box.addView(note);
+ note=new TextView(this);note.setText(autoEnter()?"发完自动回车 · 请先点选 Mac 输入框 · 最多 120 字符":"只输入文字 · 请先点选 Mac 输入框 · 最多 120 字符");note.setTextSize(12);box.addView(note);
  AlertDialog dialog=new AlertDialog.Builder(this).setView(wrap(box)).create();
- dialog.setOnDismissListener(d->{resetKeys();buffer="";field=null;});
+ manual=new VoiceOutput(new VoiceOutput.Port(){
+    public boolean sameTarget(){
+        return initialHost!=null&&Objects.equals(host,initialHost)&&ready&&mac&&initialHid!=null&&hid==initialHid;
+    }
+    public boolean send(int mask,int key){return report(mask,key);}
+    public void later(Runnable r,int ms){handler.postDelayed(r,ms);}
+    public void remove(Runnable r){handler.removeCallbacks(r);}
+    public void status(String msg,boolean active){
+        if(!dialog.isShowing()||field==null)return;
+        note.setText(active?"正在蓝牙转码 · 点停止可中断":msg);
+        if(!active){
+            typing=false;transmit.setText("发送");field.setEnabled(true);
+            if(msg.startsWith("文字"))field.setText("");
+            field.requestFocus();
+        }
+    }
+ });
+ dialog.setOnDismissListener(d->{resetKeys();manual=null;buffer="";field=null;});
  exit.setOnClickListener(v->dialog.dismiss());
  test.setOnClickListener(v->{if(!typing&&field.length()==0)field.setText("你好 Mac 2026");});
  transmit.setOnClickListener(v->{
  if(typing){resetKeys();return;}
- if(!confirm.isChecked()){note.setText("先在 Mac 菜单栏切换输入法，再勾选确认。");return;}
- if(host==null||!ready||!mac){note.setText("请检查 Mac 连接和模式");return;}
+ if(!Objects.equals(host,initialHost)){note.setText("蓝牙设备已变化，请重新打开智能输入");return;}
+ if(bridge.direct()!=(route.getVisibility()==View.VISIBLE)){
+    showRoute.run();note.setText("输入方式已变化，请核对后发送");return;
+ }
  buffer=field.getText().toString();
- if(buffer.length()==0||buffer.length()>120){note.setText("请输入 1 至 120 个字符");return;}
- for(char c:buffer.toCharArray())if(Character.isSurrogate(c)||Character.isISOControl(c)){note.setText("暂不支持表情、扩展汉字或换行，请删去后重试");return;}
- resetKeys();typing=true;pos=0;field.setEnabled(false);transmit.setText("停止");note.setText("正在发送，请保持 Mac 输入框焦点");typeStep();
+ if(buffer.trim().isEmpty()||buffer.length()>120){note.setText("请输入 1 至 120 个字符");return;}
+ if(bridge.direct()){
+    typing=true;field.setEnabled(false);transmit.setText("停止");note.setText("正在通过 ADBLink 直输…");
+    bridge.sendText(buffer,new MacVoice.TextCallback(){
+        public boolean active(){
+            return typing&&field!=null&&dialog.isShowing()&&dialog.getWindow().getDecorView().hasWindowFocus()
+                &&Objects.equals(initialHost,host)&&!isFinishing()&&!isDestroyed();
+        }
+        public void done(String message,boolean sent,boolean disconnected){
+            if(!dialog.isShowing()||field==null)return;
+            typing=false;field.setEnabled(true);transmit.setText("发送");showRoute.run();
+            if(sent&&(message.startsWith("已输入")||message.startsWith("文字已发出")))field.setText("");
+            note.setText(message+(disconnected&&host!=null?" · 可确认输入源后改用蓝牙":""));field.requestFocus();
+        }
+    });
+    return;
+ }
+ if(!confirm.isChecked()){note.setText("先在 Mac 菜单栏切换到 Unicode Hex Input，再勾选确认。");return;}
+ if(host==null||!ready||!mac){note.setText("请检查 Mac 连接和模式");return;}
+ String issue=VoiceKeys.invalid(buffer);if(issue!=null){note.setText(issue);return;}
+ resetKeys();typing=true;field.setEnabled(false);transmit.setText("停止");manual.literal(buffer,autoEnter());
  });
  dialog.show();Window w=dialog.getWindow();w.setLayout(Math.min(dp(660),getResources().getDisplayMetrics().widthPixels-dp(20)),-2);
  w.setGravity(Gravity.TOP);w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
@@ -185,6 +226,7 @@ public class MainActivity extends Activity {
  void showLink(){
  if(linkLabel==null)return;
  boolean online=ready&&host!=null&&hid!=null;
+ if(voice!=null)voice.linkChanged();
  signal.setColor(online?0xff32d583:0xffff5252);
  linkLabel.setText(online?"已连接":"未连接");
  }
@@ -253,13 +295,14 @@ public class MainActivity extends Activity {
  LinearLayout clips=new LinearLayout(this);side.addView(clips,-1,dp(48));shortcuts(clips,1);
  TextView zone=gestureZone=new TextView(this);
  zone.setGravity(Gravity.CENTER);zone.setTextColor(0xffcbd3df);zone.setTextSize(14);
- zone.setLineSpacing(dp(7),1);zone.setText("↑  窗口总览\n←   切换应用   →\n↓  显示桌面");
+ zone.setAutoSizeTextTypeUniformWithConfiguration(9,14,1,2);zone.setLineSpacing(dp(5),1);zone.setText("↑  窗口总览\n←   切换应用   →\n↓  显示桌面");
  zone.setContentDescription("单指滑动切换应用");
  GradientDrawable tile=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xff30343b,0xff23262d});
  tile.setCornerRadius(dp(14));tile.setStroke(dp(1),0xff424852);
  zone.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x44ffffff),tile,null));
  LinearLayout.LayoutParams z=new LinearLayout.LayoutParams(-1,0,1);z.setMargins(dp(3),dp(4),dp(3),dp(6));side.addView(zone,z);
  desktopZone(zone);platform();
+ voice=new VoicePad(this,surface,side);
  r=row();mouseButton(r,"左键",1);mouseButton(r,"右键",2);panel=root;
  if(prefs.getBoolean("lastTouchpad",false)){board.setVisibility(View.GONE);pad.setVisibility(View.VISIBLE);}
  bt=getSystemService(BluetoothManager.class).getAdapter();check();
@@ -343,7 +386,9 @@ public class MainActivity extends Activity {
  return true;
  }
  @Override public boolean dispatchTouchEvent(MotionEvent event){
- int a=event.getActionMasked();if(pad.getVisibility()==0&&trackFour(event))return true;
+ int a=event.getActionMasked();
+ if(voice!=null && voice.grab(event))return true;
+ if(pad.getVisibility()==0&&trackFour(event))return true;
  if(a==MotionEvent.ACTION_DOWN){wake();
  startX=event.getX();startY=event.getY();cancelled=false;
  int w=getWindow().getDecorView().getWidth();
@@ -416,7 +461,7 @@ public class MainActivity extends Activity {
  if(prefs.getBoolean("full",true))getWindow().getDecorView().setSystemUiVisibility(5894);
  else getWindow().getDecorView().setSystemUiVisibility(0);
  }
- public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f&&prefs!=null){full();wake();}}
+ public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(!f&&voice!=null)voice.pause();if(f&&prefs!=null){full();wake();}}
  void brightness(float n){WindowManager.LayoutParams p=getWindow().getAttributes();p.screenBrightness=n;getWindow().setAttributes(p);}
  boolean dim;
  Runnable dark=()->{if(hasWindowFocus()){brightness(0.06f);dim=true;}};
@@ -439,6 +484,12 @@ public class MainActivity extends Activity {
  ScrollView scroll=new ScrollView(this);LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(24),dp(6),dp(24),dp(8));scroll.addView(box);
  option(box,"浅色键盘","light",false);option(box,"按键震动","buzz",true);option(box,"沉浸全屏","full",true);option(box,"闲置 90 秒后调暗","dim",true);
  option(box,"反转双指滚动","reverse",false);
+ if(mac&&host!=null&&!device.isEmpty()){
+  option(box,"蓝牙语音转码前后按 Control + 空格","voiceSwitch:"+device,false);
+  TextView info=new TextView(this);info.setTextSize(13);
+  info.setText("仅对这台 Mac 生效。请先确认 Control + 空格能在当前输入法和 Unicode Hex Input 之间往返，且开始前处于常用输入法。蓝牙键盘无法检测切换结果。已在 Unicode 输入源时请关闭。");
+  box.addView(info,-1,-2);
+ }
  slider(box,"指针速度 %","speed",30,220,100);slider(box,"键盘占用宽度 %","size",78,100,100);slider(box,"键间距 dp","gap",2,9,5);slider(box,"圆角 dp","radius",0,18,7);
  Button notice=new Button(this);notice.setText("允许连接状态通知");box.addView(notice);notice.setOnClickListener(v->{if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},88);else startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getPackageName()));});
  new AlertDialog.Builder(this).setTitle("外观与操作").setView(scroll).setPositiveButton("完成",null).setOnDismissListener(d->recreate()).show();
@@ -502,8 +553,11 @@ public class MainActivity extends Activity {
  LinkService.screen=new java.lang.ref.WeakReference<>(this);
  if(!ready)startForegroundService(new Intent(this,LinkService.class));return ready;
  }
- public void onRequestPermissionsResult(int n,String[] p,int[] a){if(n==88)return;if(a.length==2&&a[0]==0&&a[1]==0)check();else status.setText("请在系统设置中允许附近设备权限");}
- protected void onActivityResult(int n,int result,Intent i){if(n==2&&result==RESULT_OK)check();else if(n==2)status.setText("请开启蓝牙");}
+ public void onRequestPermissionsResult(int n,String[] p,int[] a){
+ if(n==MacVoice.SCAN){voice.bridge.permission();return;}
+ if(n==VoicePad.AUDIO){if(voice!=null)voice.permission(a.length>0&&a[0]==0);return;}
+ if(n==88)return;if(a.length==2&&a[0]==0&&a[1]==0)check();else status.setText("请在系统设置中允许附近设备权限");}
+ protected void onActivityResult(int n,int result,Intent i){if(n==2&&result==RESULT_OK)check();else if(n==2)status.setText("请开启蓝牙");else if(voice!=null)voice.bridge.result(n,result,i);}
  String name(BluetoothDevice d){return d.getName()==null?d.getAddress():d.getName();}
  void choose(){
  if(!check()){toast(status.getText().toString());return;}
@@ -520,7 +574,8 @@ public class MainActivity extends Activity {
  ArrayDeque<byte[]> queue=new ArrayDeque<>();
  boolean busy;
  void resetKeys(){
- handler.removeCallbacks(tabUp);handler.removeCallbacks(endCycle);cycling=false;handler.removeCallbacks(stroke);if(typing){typing=false;field.setEnabled(true);transmit.setText("发送");note.setText("已停止，请检查 Mac 已输入的内容");}
+ if(voice!=null){voice.stopSending();voice.bridge.cancelText();}
+ handler.removeCallbacks(tabUp);handler.removeCallbacks(endCycle);cycling=false;if(manual!=null)manual.stop();if(typing){typing=false;field.setEnabled(true);transmit.setText("发送");note.setText("已停止，请检查 Mac 已输入的内容");}
  handler.removeCallbacks(release);handler.removeCallbacks(next);
  held=used=0;queue.clear();busy=false;buttons=0;toggle(mods);
  if(host!=null&&hid!=null&&ready){
@@ -549,6 +604,7 @@ public class MainActivity extends Activity {
  if(queue.size()<50)queue.add(new byte[]{(byte)m,0,(byte)code,0,0,0,0,0});
  pump();
  }
- protected void onPause(){handler.removeCallbacks(dark);resetKeys();super.onPause();}
- protected void onDestroy(){unregisterReceiver(power);handler.removeCallbacksAndMessages(null);if(LinkService.screen.get()==this)LinkService.screen.clear();super.onDestroy();}
+ protected void onResume(){super.onResume();if(voice!=null)voice.bridge.resume();}
+ protected void onPause(){if(voice!=null){voice.pause();voice.bridge.suspend();}handler.removeCallbacks(dark);resetKeys();super.onPause();}
+ protected void onDestroy(){if(voice!=null)voice.close();unregisterReceiver(power);handler.removeCallbacksAndMessages(null);if(LinkService.screen.get()==this)LinkService.screen.clear();super.onDestroy();}
 }

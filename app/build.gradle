@@ -1,6 +1,48 @@
 plugins { id 'com.android.application' version '9.5.3' }
 android {
+ packaging.jniLibs.useLegacyPackaging = true
  namespace 'io.bluekeys'
  compileSdk 37
- defaultConfig { minSdk 28; targetSdk 37; versionCode 21; versionName "3.2" }
+ defaultConfig { minSdk 28; targetSdk 37; versionCode 26; versionName "3.4.2" }
+}
+
+dependencies {
+    implementation "androidx.core:core:1.16.0"
+    implementation "com.journeyapps:zxing-android-embedded:4.3.0"
+    implementation "com.google.zxing:core:3.5.3"
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.18.1'
+    implementation 'com.alphacephei:vosk-android:0.3.75'
+}
+
+// The release embeds a pinned model. The phone recognition mode works offline.
+def modelName = 'vosk-model-small-cn-0.22.zip'
+def voiceDir = layout.buildDirectory.dir('generated/voiceAssets')
+def prepareVoice = tasks.register('prepareVoice') {
+    def localZip = rootProject.file("out/voice/$modelName")
+    def dest = voiceDir.get().file(modelName).asFile
+    def expected = '3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba'
+    inputs.property('sha256', expected)
+    outputs.file(dest)
+    doLast {
+        dest.parentFile.mkdirs()
+        def tmp = new File(dest.parentFile, modelName + '.part')
+        try {
+            def source = localZip.exists() ? localZip.toURI().toURL() :
+                new URI('https://alphacephei.com/vosk/models/' + modelName).toURL()
+            source.withInputStream { input -> tmp.withOutputStream { out -> out << input } }
+            def sum = java.security.MessageDigest.getInstance('SHA-256').digest(tmp.bytes).encodeHex().toString()
+            if (sum != expected) throw new GradleException('Unexpected speech model checksum')
+            java.nio.file.Files.move(tmp.toPath(), dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } finally { tmp.delete() }
+    }
+}
+android.sourceSets.main.assets.srcDir(voiceDir.get().asFile)
+android.androidResources.noCompress += ['zip']
+tasks.named('preBuild').configure { dependsOn(prepareVoice) }
+
+android.testOptions.unitTests.includeAndroidResources = true
+tasks.withType(Test).configureEach {
+    systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+    maxHeapSize = "1500m"
 }
